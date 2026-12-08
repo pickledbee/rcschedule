@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson Schedule</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1F3A5F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --navy:#1F3A5F; --line:#222; --soft:#f3f4f6; --red:#C62828; --violin:#5B3FA8; --reading:#1F3A5F; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Times New Roman", Times, serif; color:#111; background:#fff; }
+  button, input, select, textarea { font-family: Arial, Helvetica, sans-serif; font-size:15px; }
+  button { cursor:pointer; border:1px solid #9aa3ad; background:#fff; border-radius:8px; padding:8px 12px; }
+  button.primary { background:var(--navy); color:#fff; border-color:var(--navy); }
+  button.danger { color:var(--red); border-color:#e3a3a3; }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { border:1px solid #9aa3ad; border-radius:8px; padding:8px; width:100%; background:#fff; }
+  .hidden { display:none !important; }
+  .ui { font-family: Arial, Helvetica, sans-serif; }
+
+  /* Sign in */
+  #login { max-width:360px; margin:12vh auto; padding:28px; border:1px solid #d6dbe1; border-radius:14px; }
+  #login h1 { font-size:22px; margin:0 0 4px; color:var(--navy); }
+  #login p { margin:0 0 18px; color:#555; }
+  #login label { display:block; margin:12px 0 4px; font-size:14px; }
+  #loginMsg { color:var(--red); min-height:20px; margin-top:10px; font-size:14px; }
+
+  /* Top bar */
+  #bar { position:sticky; top:0; z-index:20; background:#fff; border-bottom:1px solid #d6dbe1; padding:8px 10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  #bar .title { font-weight:bold; color:var(--navy); margin-right:6px; }
+  #bar .grow { flex:1; }
+  #dateLabel { font-size:18px; font-weight:bold; min-width:240px; text-align:center; }
+  #dateInput { width:150px; }
+  .seg { display:inline-flex; border:1px solid #9aa3ad; border-radius:8px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:8px 10px; }
+  .seg button.on { background:var(--navy); color:#fff; }
+  #status { font-size:13px; color:#666; }
+
+  /* The grid — looks like the PDF */
+  #gridWrap { overflow-x:auto; padding:8px; }
+  table.grid { border-collapse:collapse; width:100%; min-width:760px; table-layout:fixed; }
+  table.grid th, table.grid td { border:1px solid var(--line); padding:2px 5px; font-weight:bold; font-size:15px; vertical-align:top; height:26px; }
+  table.grid th { text-align:left; background:#fff; }
+  table.grid th.time, table.grid td.time { width:58px; position:sticky; left:0; z-index:2; }
+  table.grid td.time { background:inherit; }
+  table.grid tr td.cell { cursor:pointer; }
+  table.grid tr td.cell:hover { outline:2px solid var(--navy); outline-offset:-2px; }
+  .daytitle { font-size:16px; font-weight:bold; margin:2px 0 4px; }
+  .item { display:block; line-height:1.2; }
+  .muted { color:rgba(0,0,0,.55); font-weight:bold; }
+  .cont { color:rgba(0,0,0,.5); font-weight:normal; font-style:italic; font-size:13px; }
+  .tag { display:inline-block; font-family:Arial, sans-serif; font-size:11px; font-weight:bold; padding:0 4px; border-radius:4px; margin-left:4px; background:#fff; border:1px solid currentColor; vertical-align:1px; }
+  .tag.r { color:var(--reading); } .tag.v { color:var(--violin); }
+  .tag.due { color:#fff; background:var(--red); border-color:var(--red); }
+  .tag.soon { color:#7a4a00; background:#fff4d6; border-color:#c58a00; }
+  .tag.ev { color:#fff; background:#0b6b4f; border-color:#0b6b4f; }
+  .time-sm { font-family:Arial, sans-serif; font-size:11px; font-weight:normal; }
+  .st-Cancelled .nm { text-decoration:line-through; }
+  .st-Missed .nm::after { content:"-Missed"; } .st-Forgot .nm::after { content:"-Forgot"; }
+  .st-Attended .nm::before { content:"✓ "; }
+  td.clash { outline:3px solid var(--red) !important; outline-offset:-3px; }
+  .clashTxt { display:block; color:var(--red); font-family:Arial,sans-serif; font-size:11px; background:#fff; padding:0 2px; }
+
+  /* Students */
+  #studentsView { padding:10px; }
+  #studentsView .tools { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  #studentsView .tools input { max-width:280px; }
+  table.list { border-collapse:collapse; width:100%; font-family:Arial, sans-serif; font-size:14px; }
+  table.list th, table.list td { border-bottom:1px solid #e2e6ea; text-align:left; padding:8px 6px; }
+  table.list tr.row:hover { background:#f5f7fa; cursor:pointer; }
+
+  /* Pop-up panel */
+  #modalBg { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:50; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:20px 10px; }
+  #modal { background:#fff; border-radius:14px; width:100%; max-width:520px; padding:18px; font-family:Arial, sans-serif; }
+  #modal h2 { margin:0 0 2px; font-size:20px; } #modal .sub { color:#555; margin-bottom:10px; font-size:14px; }
+  #modal label { display:block; font-size:13px; color:#444; margin:12px 0 5px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips button { padding:7px 10px; font-size:14px; }
+  .chips button.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .row2 { display:flex; gap:8px; } .row2 > * { flex:1; }
+  .preview { max-height:190px; overflow:auto; border:1px solid #e2e6ea; border-radius:8px; padding:6px 8px; margin-top:10px; font-size:13px; }
+  .preview .ok { color:#0b6b4f; } .preview .bad { color:var(--red); }
+  .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  .err { color:var(--red); font-size:13px; margin-top:8px; min-height:16px; }
+  .tabs { display:flex; gap:6px; margin-bottom:6px; }
+  hr.s { border:0; border-top:1px solid #e2e6ea; margin:14px 0; }
+
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:10px; font-family:Arial,sans-serif; z-index:60; }
+
+  /* PRINT: one day per landscape letter page. The page is built off-screen at its real
+     paper size so the text can be made as big as possible and still fit. */
+  #printArea { position:absolute; left:-30000px; top:0; visibility:hidden; }
+  #printArea .pg { width:10.5in; height:7.95in; display:flex; flex-direction:column; overflow:hidden; background:#fff; }
+  #printArea .daytitle { flex:0 0 auto; margin:0 0 0.15em; font-size:1.15em; }
+  #printArea table.grid { flex:none; width:100%; min-width:0; }
+  #printArea table.grid td, #printArea table.grid th { font-size:inherit; height:auto; padding:0.05em 0.25em; vertical-align:middle; line-height:1.1;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #printArea table.grid th.time, #printArea table.grid td.time { width:2.6em; position:static; }
+  #printArea .tag { font-size:0.5em; vertical-align:0.3em; }
+  #printArea .time-sm, #printArea .clashTxt { font-size:0.55em; }
+  #printArea .cont { font-size:0.6em; }
+  #printArea .tag.r { display:none; }
+  #printArea .item { white-space:nowrap; }
+  @media print {
+    @page { size: letter landscape; margin: 0.25in; }
+    html, body { margin:0; padding:0; }
+    body > *:not(#printArea) { display:none !important; }
+    #printArea { position:static; visibility:visible; }
+    #printArea .pg { page-break-after:always; break-after:page; }
+    #printArea .pg:last-child { page-break-after:auto; break-after:auto; }
+  }
+  @media (max-width:700px) {
+    #dateLabel { min-width:0; font-size:16px; width:100%; order:5; }
+    #bar .title { display:none; }
+    table.grid { min-width:0; }
+    table.grid th, table.grid td { font-size:13px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIGN IN -->
+<div id="login" class="ui hidden">
+  <h1>Lesson Schedule</h1>
+  <p>Reading Connections and Bruce's violin lessons</p>
+  <form id="loginForm">
+    <label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none">
+    <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password">
+    <div style="margin-top:16px"><button class="primary" style="width:100%" type="submit" id="loginBtn">Sign in</button></div>
+    <div id="loginMsg"></div>
+  </form>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <div id="bar" class="ui">
+    <span class="title" id="orgName">Schedule</span>
+    <button id="prevBtn" aria-label="Previous day">◀</button>
+    <span id="dateLabel"></span>
+    <button id="nextBtn" aria-label="Next day">▶</button>
+    <button id="todayBtn">Today</button>
+    <input type="date" id="dateInput">
+    <span class="seg"><button id="vDay" class="on">Schedule</button><button id="vStudents">Students</button></span>
+    <span class="seg hidden" id="mineSeg"><button id="mAll" class="on">Everyone</button><button id="mMine">Just me</button></span>
+    <span class="grow"></span>
+    <span id="status"></span>
+    <button id="repeatBtn" class="hidden">Repeat this week…</button>
+    <button id="printDayBtn">Print day</button>
+    <button id="printWeekBtn">Print week</button>
+    <button id="outBtn">Sign out</button>
+  </div>
+
+  <div id="dayView"><div id="gridWrap"></div></div>
+
+  <div id="studentsView" class="hidden">
+    <div class="tools ui">
+      <input id="sSearch" placeholder="Search students">
+      <span class="seg"><button data-f="all" class="on">All</button><button data-f="Reading">Reading</button><button data-f="Violin">Violin</button><button data-f="eval">Eval coming up</button></span>
+      <button id="addStudentBtn" class="primary hidden">Add student</button>
+    </div>
+    <div id="sList"></div>
+  </div>
+</div>
+
+<div id="modalBg" class="hidden"><div id="modal"></div></div>
+<div id="toast" class="hidden"></div>
+<div id="printArea"></div>
+
+<script>
+/* =========================================================
+   STATE + SERVER CALLS
+   ========================================================= */
+var S = { token:null, boot:null, date:null, days:{}, view:'day', mine:false, studentFilter:'all', studentsCache:null };
+
+function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+/* ---- Connection to the private Apps Script engine ----
+   Paste your Apps Script web app link (ends in /exec) between the quotes below. */
+var API_URL = 'PASTE_YOUR_APPS_SCRIPT_EXEC_LINK_HERE';
+
+function post(body) {
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); });
+}
+function call(fn, args) {
+  return post({ action: 'api', token: S.token, fn: fn, args: args || {} })
+    .catch(function () { throw new Error('Connection problem. Check your internet and try again.'); })
+    .then(function (r) {
+      if (r && r.ok) return r.data;
+      if (r && r.auth) { signOut(true); }
+      throw new Error((r && r.msg) || 'Something went wrong.');
+    });
+}
+function busy(msg) { document.getElementById('status').textContent = msg || ''; }
+function toast(msg) {
+  var t = document.getElementById('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(id) { return document.getElementById(id); }
+
+/* =========================================================
+   DATE + TIME HELPERS
+   ========================================================= */
+var WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var WD_LONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function pd(ds) { var p = ds.split('-').map(Number); return new Date(Date.UTC(p[0], p[1]-1, p[2])); }
+function fd(d) { return d.toISOString().slice(0,10); }
+function addDays(ds, n) { var d = pd(ds); d.setUTCDate(d.getUTCDate()+n); return fd(d); }
+function wd(ds) { return WD[pd(ds).getUTCDay()]; }
+function longDate(ds) { var d = pd(ds); return WD_LONG[d.getUTCDay()] + ', ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
+function shortDate(ds) { var d = pd(ds); return WD[d.getUTCDay()] + ' ' + MONTHS[d.getUTCMonth()].slice(0,3) + ' ' + d.getUTCDate(); }
+function fmt(m) { var h = Math.floor(m/60), mi = m%60; if (h > 12) h -= 12; if (h === 0) h = 12; return h + ':' + ('0'+mi).slice(-2); }
+function fmtAP(m) { return fmt(m) + (m >= 720 ? ' PM' : ' AM'); }
+function isOpen(ds) { return S.boot.settings.openDays.indexOf(wd(ds)) >= 0; }
+function nextOpen(ds, step) { for (var i = 0; i < 14; i++) { ds = addDays(ds, step); if (isOpen(ds)) return ds; } return ds; }
+function endOfMonth(ds) { var d = pd(ds); return fd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 0))); }
+function weekStart(ds) { var d = pd(ds); var back = (d.getUTCDay() + 6) % 7; return addDays(ds, -back); }
+function rowColor(m) { var c = '#ffffff'; S.boot.rowColors.forEach(function (r) { if (r.min <= m) c = r.color; }); return c; }
+function priceOf(type) { var p = S.boot.prices.filter(function (x) { return x.type === type; })[0]; return p || null; }
+function student(id) { return S.boot.students.filter(function (s) { return s.id === id; })[0]; }
+
+/* =========================================================
+   SIGN IN / OUT
+   ========================================================= */
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var u = $('lu').value.trim(), p = $('lp').value;
+  if (!u || !p) { $('loginMsg').textContent = 'Enter your username and password.'; return; }
+  $('loginBtn').disabled = true; $('loginMsg').textContent = '';
+  post({ action: 'login', username: u, password: p }).then(function (r) {
+    $('loginBtn').disabled = false;
+    if (!r.ok) { $('loginMsg').textContent = r.msg; return; }
+    S.token = r.token; store('rcToken', r.token); $('lp').value = '';
+    start();
+  }).catch(function () { $('loginBtn').disabled = false; $('loginMsg').textContent = 'Connection problem. Try again.'; });
+});
+function signOut(silent) {
+  if (S.token && !silent) post({ action: 'logout', token: S.token }).catch(function () {});
+  S.token = null; store('rcToken', null);
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden'); closeModal();
+}
+$('outBtn').onclick = function () { signOut(false); };
+
+function start() {
+  $('login').classList.add('hidden');
+  busy('Loading…');
+  call('bootstrap').then(function (b) {
+    S.boot = b;
+    $('orgName').textContent = b.settings.org;
+    $('app').classList.remove('hidden');
+    var u = b.user;
+    $('repeatBtn').classList.toggle('hidden', !u.canEdit);
+    $('addStudentBtn').classList.toggle('hidden', !u.canEdit);
+    if (u.teacher && !u.canEdit) { $('mineSeg').classList.remove('hidden'); if (window.innerWidth < 700) setMine(true); }
+    else if (u.teacher) $('mineSeg').classList.remove('hidden');
+    var d = load('rcDate') || b.today;
+    if (d < addDays(b.today, -60)) d = b.today;
+    S.date = isOpen(d) ? d : nextOpen(d, 1);
+    showDay();
+  }).catch(function (e) { busy(''); if (S.token) toast(e.message); });
+}
+function refreshBoot() { return call('bootstrap').then(function (b) { S.boot = b; }); }
+
+/* =========================================================
+   DAY GRID
+   ========================================================= */
+function showDay(silent) {
+  store('rcDate', S.date);
+  $('dateLabel').textContent = longDate(S.date);
+  $('dateInput').value = S.date;
+  if (!silent) busy('Loading…');
+  return call('getDays', { dates: [S.date] }).then(function (d) {
+    S.days[S.date] = d[S.date]; busy(''); drawGrid();
+  }).catch(function (e) { busy(''); toast(e.message); });
+}
+
+function visibleTeachers() {
+  var t = S.boot.teachers.map(function (x) { return x.name; });
+  if (S.mine && S.boot.user.teacher) t = t.filter(function (n) { return n === S.boot.user.teacher; });
+  return t;
+}
+
+/** Works out what goes in every cell of one day, plus which cells are double-booked. */
+function layoutDay(ds, teachers) {
+  var day = S.days[ds] || { lessons: [], blocks: [] };
+  var st = S.boot.settings;
+  var rows = []; for (var m = st.firstRow; m <= st.lastRow; m += 30) rows.push(m);
+  var live = day.lessons.filter(function (l) { return l.status !== 'Cancelled'; });
+  var clash = {};
+  live.forEach(function (a) {
+    live.forEach(function (b) {
+      if (a.id >= b.id) return;
+      if (a.start < b.start + b.minutes && b.start < a.start + a.minutes) {
+        if (a.teacher === b.teacher || a.studentId === b.studentId) { clash[a.id] = 'double booked'; clash[b.id] = 'double booked'; }
+      }
+    });
+    day.blocks.forEach(function (bl) {
+      if ((bl.teacher === 'ALL' || bl.teacher === a.teacher) && a.start < bl.end && bl.start < a.start + a.minutes) clash[a.id] = 'teacher is ' + bl.label;
+    });
+  });
+  var cells = {};
+  rows.forEach(function (r) {
+    teachers.forEach(function (t) {
+      var c = { starts: [], cont: [], block: null, clash: '' };
+      day.lessons.forEach(function (l) {
+        if (l.teacher !== t) return;
+        if (l.start >= r && l.start < r + 30) c.starts.push(l);
+        else if (l.start < r && l.start + l.minutes > r && l.status !== 'Cancelled') c.cont.push(l);
+      });
+      day.blocks.forEach(function (b) {
+        if ((b.teacher === 'ALL' || b.teacher === t) && b.start < r + 30 && b.end > r && !c.block) c.block = b;
+      });
+      c.starts.concat(c.cont).forEach(function (l) { if (clash[l.id]) c.clash = clash[l.id]; });
+      cells[r + '|' + t] = c;
+    });
+  });
+  return { rows: rows, cells: cells };
+}
+
+function lessonHtml(l) {
+  var p = priceOf(l.type);
+  var tag = l.program === 'Violin' ? '<span class="tag v">' + esc(p ? p.tag : 'V') + '</span>'
+          : (/eval|consult/i.test(l.type) ? '<span class="tag ev">' + esc(p ? p.tag : l.type) + '</span>' : '<span class="tag r">R</span>');
+  var flag = '';
+  if (l.flag === 'due') flag = '<span class="tag due">Eval due</span>';
+  else if (l.flag === 'overdue') flag = '<span class="tag due">Eval overdue</span>';
+  else if (l.flag === 'soon') flag = '<span class="tag soon">' + (S.boot.settings.evalEvery - l.num) + ' left</span>';
+  var odd = (l.start % 30 !== 0) || (l.minutes % 30 !== 0);
+  var t = odd ? ' <span class="time-sm">' + fmt(l.start) + '–' + fmt(l.start + l.minutes) + '</span>' : '';
+  return '<span class="item st-' + esc(l.status) + '"><span class="nm">' + esc(l.student) + '</span>' + tag + flag + t + '</span>';
+}
+
+function gridHtml(ds, teachers, clickable) {
+  var L = layoutDay(ds, teachers);
+  var h = '<table class="grid"><tr><th class="time">Time</th>';
+  teachers.forEach(function (t) { h += '<th>' + esc(t) + '</th>'; });
+  h += '</tr>';
+  L.rows.forEach(function (r) {
+    var bg = rowColor(r);
+    h += '<tr style="background:' + bg + '"><td class="time" style="background:' + bg + '">' + fmt(r) + '</td>';
+    teachers.forEach(function (t) {
+      var c = L.cells[r + '|' + t], inner = '';
+      c.starts.forEach(function (l) { inner += lessonHtml(l); });
+      c.cont.forEach(function (l) { inner += '<span class="item cont">' + esc(l.student) + ' (cont.)</span>'; });
+      if (!inner && c.block) inner = '<span class="muted">' + esc(c.block.label) + '</span>';
+      else if (c.block && c.starts.length) inner += '<span class="muted" style="font-size:11px">' + esc(c.block.label) + '</span>';
+      if (c.clash) inner += '<span class="clashTxt">' + esc(c.clash) + '</span>';
+      h += '<td class="' + (clickable ? 'cell' : '') + (c.clash ? ' clash' : '') + '" data-r="' + r + '" data-t="' + esc(t) + '">' + inner + '</td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</table>';
+}
+
+function drawGrid() {
+  $('gridWrap').innerHTML = gridHtml(S.date, visibleTeachers(), true);
+}
+
+$('gridWrap').addEventListener('click', function (e) {
+  var td = e.target.closest('td.cell'); if (!td) return;
+  cellClicked(Number(td.getAttribute('data-r')), td.getAttribute('data-t'));
+});
+
+function cellClicked(r, t) {
+  var L = layoutDay(S.date, [t]); var c = L.cells[r + '|' + t];
+  var items = c.starts.concat(c.cont);
+  var u = S.boot.user;
+  if (items.length === 1) return openLesson(items[0]);
+  if (items.length > 1) return pickLesson(items, r, t);
+  if (!u.canEdit) { if (c.block) toast(t + ': ' + c.block.label); return; }
+  if (c.block) return openBlock(c.block, r, t);
+  openBook({ teacher: t, start: r });
+}
+
+/* nav */
+$('prevBtn').onclick = function () { S.date = nextOpen(S.date, -1); showDay(); };
+$('nextBtn').onclick = function () { S.date = nextOpen(S.date, 1); showDay(); };
+$('todayBtn').onclick = function () { S.date = isOpen(S.boot.today) ? S.boot.today : nextOpen(S.boot.today, 1); showDay(); };
+$('dateInput').onchange = function () { if (this.value) { S.date = this.value; showDay(); } };
+function setMine(on) { S.mine = on; $('mAll').classList.toggle('on', !on); $('mMine').classList.toggle('on', on); if (S.boot) drawGrid(); }
+$('mAll').onclick = function () { setMine(false); };
+$('mMine').onclick = function () { setMine(true); };
+$('vDay').onclick = function () { setView('day'); };
+$('vStudents').onclick = function () { setView('students'); };
+function setView(v) {
+  S.view = v;
+  $('vDay').classList.toggle('on', v === 'day'); $('vStudents').classList.toggle('on', v === 'students');
+  $('dayView').classList.toggle('hidden', v !== 'day'); $('studentsView').classList.toggle('hidden', v !== 'students');
+  if (v === 'students') loadStudents(); else showDay();
+}
+
+/* keep everyone's screen up to date */
+setInterval(function () {
+  if (S.token && S.boot && S.view === 'day' && $('modalBg').classList.contains('hidden') && !document.hidden) showDay(true);
+}, 60000);
+
+/* =========================================================
+   POP-UP HELPERS
+   ========================================================= */
+function openModal(html) { $('modal').innerHTML = html; $('modalBg').classList.remove('hidden'); }
+function closeModal() { $('modalBg').classList.add('hidden'); $('modal').innerHTML = ''; }
+$('modalBg').addEventListener('click', function (e) { if (e.target === $('modalBg')) closeModal(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+function timeOptions(sel, from, to, step) {
+  var h = ''; for (var m = from; m <= to; m += step) h += '<option value="' + m + '"' + (m === sel ? ' selected' : '') + '>' + fmtAP(m) + '</option>';
+  return h;
+}
+function teacherOptions(sel) {
+  return S.boot.teachers.map(function (t) { return '<option' + (t.name === sel ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('');
+}
+function chips(id, list, sel) {
+  return '<div class="chips" id="' + id + '">' + list.map(function (x) {
+    return '<button type="button" data-v="' + esc(x.v) + '" class="' + (x.v === sel ? 'on' : '') + '">' + esc(x.label) + '</button>';
+  }).join('') + '</div>';
+}
+function chipVal(id) { var b = document.querySelector('#' + id + ' button.on'); return b ? b.getAttribute('data-v') : ''; }
+function onChips(id, fn) {
+  $(id).addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    Array.prototype.forEach.call($(id).querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+    b.classList.add('on'); fn(b.getAttribute('data-v'));
+  });
+}
+
+/* =========================================================
+   BOOK A LESSON (fewest clicks)
+   ========================================================= */
+var PAIR = { Mon:'Thu', Tue:'Thu', Wed:'Mon', Thu:'Mon' };
+
+function openBook(o) {
+  var st = S.boot.settings;
+  var until = endOfMonth(S.date);
+  if (until < addDays(S.date, 7)) until = endOfMonth(addDays(until, 1));
+  var names = S.boot.students.map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join('');
+  openModal(
+    '<h2>Book</h2><div class="sub">' + esc(o.teacher) + ' · ' + shortDate(S.date) + ' · ' + fmtAP(o.start) + '</div>' +
+    '<div class="tabs">' + chips('bkTab', [{v:'lesson',label:'Lesson'},{v:'block',label:'Mark OUT / CLOSED'}], 'lesson') + '</div>' +
+    '<div id="bkLesson">' +
+      '<label>Student</label><input id="bkStudent" list="bkNames" placeholder="Start typing a name" autocomplete="off"><datalist id="bkNames">' + names + '</datalist>' +
+      '<div id="bkNew" class="hidden"><div class="sub" style="margin-top:6px">New student — they\'ll be added to the student list.</div>' +
+        '<div class="row2"><div><label>Parent name</label><input id="bkParent"></div><div><label>Phone</label><input id="bkPhone" inputmode="tel"></div></div></div>' +
+      '<label>Program</label>' + chips('bkProg', [{v:'Reading',label:'Reading Connections'},{v:'Violin',label:'Violin'}], o.teacher === 'Bruce' && o.start >= 1080 ? 'Violin' : 'Reading') +
+      '<label>Lesson</label><div id="bkTypeWrap"></div>' +
+      '<div class="row2"><div><label>Start</label><select id="bkStart">' + timeOptions(o.start, st.firstRow, st.lastRow + 15, 15) + '</select></div>' +
+      '<div><label>Teacher</label><select id="bkTeacher">' + teacherOptions(o.teacher) + '</select></div></div>' +
+      '<label>Repeat</label><div id="bkRepWrap"></div>' +
+      '<div id="bkSecond" class="hidden"><div class="row2">' +
+        '<div><label>2nd day</label><select id="bk2Day"></select></div>' +
+        '<div><label>Time</label><select id="bk2Start">' + timeOptions(o.start, st.firstRow, st.lastRow + 15, 15) + '</select></div>' +
+        '<div><label>Teacher</label><select id="bk2Teacher">' + teacherOptions(o.teacher) + '</select></div></div></div>' +
+      '<div id="bkUntilWrap"><label>Through</label><div class="row2"><input type="date" id="bkUntil" value="' + until + '">' +
+        '<span class="chips" id="bkQuick"><button type="button" data-w="4">4 wks</button><button type="button" data-w="8">8 wks</button><button type="button" data-w="m">End of month</button></span></div></div>' +
+      '<label>Notes (optional)</label><input id="bkNotes">' +
+      '<div class="preview" id="bkPreview">Pick a student to see the dates.</div>' +
+      (S.boot.user.role === 'Admin' ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bkOverride" style="width:auto"> Book the ones with conflicts anyway</label>' : '') +
+      '<div class="err" id="bkErr"></div>' +
+      '<div class="actions"><button onclick="closeModal()">Close</button><button class="primary" id="bkGo" disabled>Book</button></div>' +
+    '</div>' +
+    '<div id="bkBlock" class="hidden">' +
+      '<label>Label</label>' + chips('blLabel', [{v:'OUT',label:'OUT'},{v:'CLOSED',label:'CLOSED'},{v:'other',label:'Other…'}], 'OUT') +
+      '<input id="blOther" class="hidden" placeholder="Like: Concert, De Pere Violin, Meeting" style="margin-top:8px">' +
+      '<div class="row2"><div><label>From</label><select id="blFrom">' + timeOptions(o.start, st.firstRow, st.lastRow, 30) + '</select></div>' +
+      '<div><label>Until</label><select id="blTo">' + timeOptions(o.start + 30, st.firstRow + 30, st.lastRow + 30, 30) + '</select></div></div>' +
+      '<label>Who</label>' + chips('blWho', [{v:o.teacher,label:o.teacher + ' only'},{v:'ALL',label:'Everyone (office closed)'}], o.teacher) +
+      '<div class="err" id="blErr"></div>' +
+      '<div class="actions"><button onclick="closeModal()">Close</button><button class="primary" id="blGo">Save</button></div>' +
+    '</div>'
+  );
+
+  var state = { studentId:'', program: chipVal('bkProg'), type:'', repeat:'twice' };
+  onChips('bkTab', function (v) { $('bkLesson').classList.toggle('hidden', v !== 'lesson'); $('bkBlock').classList.toggle('hidden', v !== 'block'); });
+
+  function drawTypes() {
+    var list = S.boot.prices.filter(function (p) { return p.program === state.program; });
+    if (!list.some(function (p) { return p.type === state.type; })) {
+      var s = student(state.studentId);
+      state.type = (s && list.some(function (p) { return p.type === s.defaultLesson; })) ? s.defaultLesson : list[0].type;
+      if (state.program === 'Violin' && !s && list.some(function (p) { return p.minutes === 30; })) state.type = list.filter(function (p) { return p.minutes === 30; })[0].type;
+    }
+    $('bkTypeWrap').innerHTML = chips('bkType', list.map(function (p) { return { v:p.type, label:p.type.replace('Violin ','') + ' $' + p.price }; }), state.type);
+    onChips('bkType', function (v) { state.type = v; drawRepeat(); preview(); });
+    drawRepeat();
+  }
+  function drawRepeat() {
+    var p = priceOf(state.type) || {};
+    var opts = [{v:'once',label:'Just this once'},{v:'weekly',label:'Once a week'}];
+    if (p.twice) opts.push({v:'twice',label:'Twice a week'});
+    if (/eval|consult/i.test(state.type)) state.repeat = 'once';
+    else if (state.program === 'Violin' && state.repeat === 'twice') state.repeat = 'weekly';
+    else if (state.program === 'Reading' && state.repeat === 'weekly' && p.twice && !state.userPickedRepeat) state.repeat = 'twice';
+    if (!opts.some(function (x) { return x.v === state.repeat; })) state.repeat = opts[opts.length - 1].v;
+    $('bkRepWrap').innerHTML = chips('bkRep', opts, state.repeat);
+    onChips('bkRep', function (v) { state.repeat = v; state.userPickedRepeat = true; showRepeatBits(); preview(); });
+    showRepeatBits();
+  }
+  function showRepeatBits() {
+    $('bkSecond').classList.toggle('hidden', state.repeat !== 'twice');
+    $('bkUntilWrap').classList.toggle('hidden', state.repeat === 'once');
+    if (state.repeat === 'twice') fillSecond();
+  }
+  function fillSecond() {
+    var first = wd(S.date);
+    var days = S.boot.settings.openDays.filter(function (d) { return d !== first; });
+    var s = student(state.studentId);
+    var guess = null;
+    if (s && s.usual) guess = s.usual.filter(function (u) { return u.weekday !== first && days.indexOf(u.weekday) >= 0; })[0];
+    var day = guess ? guess.weekday : (days.indexOf(PAIR[first]) >= 0 ? PAIR[first] : days[0]);
+    $('bk2Day').innerHTML = days.map(function (d) { return '<option' + (d === day ? ' selected' : '') + '>' + d + '</option>'; }).join('');
+    $('bk2Start').value = String(guess ? guess.start : Number($('bkStart').value));
+    $('bk2Teacher').value = guess ? guess.teacher : $('bkTeacher').value;
+  }
+  function pickStudent() {
+    var name = $('bkStudent').value.trim();
+    var s = S.boot.students.filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
+    state.studentId = s ? s.id : '';
+    $('bkNew').classList.toggle('hidden', !!s || !name);
+    if (s) {
+      state.program = s.program || 'Reading'; state.type = '';
+      Array.prototype.forEach.call(document.querySelectorAll('#bkProg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === state.program); });
+      drawTypes();
+    }
+    preview();
+  }
+  $('bkStudent').addEventListener('input', pickStudent);
+  $('bkStudent').addEventListener('change', pickStudent);
+  onChips('bkProg', function (v) { state.program = v; state.type = ''; drawTypes(); preview(); });
+  ['bkStart','bkTeacher','bk2Day','bk2Start','bk2Teacher','bkUntil'].forEach(function (id) { $(id).addEventListener('change', preview); });
+  $('bkQuick').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var w = b.getAttribute('data-w');
+    $('bkUntil').value = w === 'm' ? endOfMonth(S.date) : addDays(S.date, Number(w) * 7 - 1);
+    preview();
+  });
+
+  function request() {
+    var p = priceOf(state.type) || { minutes: 30 };
+    return {
+      studentId: state.studentId, studentName: $('bkStudent').value.trim(), parent: $('bkParent').value.trim(), phone: $('bkPhone').value.trim(),
+      program: state.program, type: state.type, minutes: p.minutes, teacher: $('bkTeacher').value, date: S.date,
+      start: fmtAP(Number($('bkStart').value)), repeat: state.repeat, until: $('bkUntil').value || S.date,
+      second: state.repeat === 'twice' ? { weekday: $('bk2Day').value, start: fmtAP(Number($('bk2Start').value)), teacher: $('bk2Teacher').value } : null,
+      notes: $('bkNotes').value.trim(), override: $('bkOverride') ? $('bkOverride').checked : false
+    };
+  }
+  var pvTimer = null, pvCount = 0;
+  function preview() {
+    clearTimeout(pvTimer);
+    if (!$('bkStudent').value.trim()) { $('bkPreview').textContent = 'Pick a student to see the dates.'; $('bkGo').disabled = true; return; }
+    $('bkPreview').textContent = 'Checking for double bookings…';
+    pvTimer = setTimeout(function () {
+      if (!$('bkStudent')) return;
+      var req = request(); var my = ++pvCount;
+      call('previewBooking', req).then(function (list) {
+        if (my !== pvCount) return;
+        var ok = list.filter(function (x) { return !x.conflicts.length; }).length;
+        var bad = list.length - ok;
+        $('bkPreview').innerHTML = list.map(function (x) {
+          return x.conflicts.length
+            ? '<div class="bad">✗ ' + shortDate(x.date) + ' ' + fmtAP(x.start) + ' — ' + esc(x.conflicts.join('; ')) + '</div>'
+            : '<div class="ok">✓ ' + shortDate(x.date) + ' ' + fmtAP(x.start) + ' with ' + esc(x.teacher) + '</div>';
+        }).join('') || 'No dates. Check the "Through" date.';
+        var over = $('bkOverride') && $('bkOverride').checked;
+        var n = over ? list.length : ok;
+        $('bkGo').disabled = n === 0;
+        $('bkGo').textContent = 'Book ' + n + ' lesson' + (n === 1 ? '' : 's') + (bad && !over ? ' (skip ' + bad + ')' : '');
+      }).catch(function (e) { $('bkPreview').textContent = e.message; });
+    }, 350);
+  }
+  if ($('bkOverride')) $('bkOverride').addEventListener('change', preview);
+
+  $('bkGo').onclick = function () {
+    clearTimeout(pvTimer); pvCount++;
+    var req = request();
+    if (!req.studentName) { $('bkErr').textContent = 'Type the student\'s name.'; return; }
+    $('bkGo').disabled = true; $('bkErr').textContent = '';
+    call('book', req).then(function (r) {
+      closeModal();
+      toast('Booked ' + r.created + ' lesson' + (r.created === 1 ? '' : 's') + (r.skipped.length ? ' · skipped ' + r.skipped.length + ' with conflicts' : ''));
+      if (!req.studentId) refreshBoot();
+      showDay(true);
+    }).catch(function (e) { $('bkGo').disabled = false; $('bkErr').textContent = e.message; });
+  };
+
+  // block tab
+  onChips('blLabel', function (v) { $('blOther').classList.toggle('hidden', v !== 'other'); });
+  $('blGo').onclick = function () {
+    var lab = chipVal('blLabel'); if (lab === 'other') lab = $('blOther').value.trim();
+    if (!lab) { $('blErr').textContent = 'Type a label.'; return; }
+    var from = Number($('blFrom').value), to = Number($('blTo').value);
+    if (to <= from) { $('blErr').textContent = '"Until" has to be after "From".'; return; }
+    $('blGo').disabled = true;
+    call('addBlock', { date: S.date, teacher: chipVal('blWho'), start: fmtAP(from), end: fmtAP(to), label: lab })
+      .then(function () { closeModal(); showDay(true); })
+      .catch(function (e) { $('blGo').disabled = false; $('blErr').textContent = e.message; });
+  };
+
+  drawTypes();
+  setTimeout(function () { $('bkStudent').focus(); }, 50);
+}
+
+/* =========================================================
+   A BOOKED LESSON
+   ========================================================= */
+function pickLesson(items, r, t) {
+  var u = S.boot.user;
+  openModal('<h2>' + esc(t) + ' · ' + fmtAP(r) + '</h2><div class="sub">More than one lesson here. Pick one.</div>' +
+    items.map(function (l, i) { return '<div style="margin:6px 0"><button style="width:100%;text-align:left" data-i="' + i + '">' + esc(l.student) + ' · ' + esc(l.type) + ' · ' + fmtAP(l.start) + '</button></div>'; }).join('') +
+    '<div class="actions">' + (u.canEdit ? '<button id="pkNew">Book another here</button>' : '') + '<button onclick="closeModal()">Close</button></div>');
+  Array.prototype.forEach.call(document.querySelectorAll('#modal [data-i]'), function (b) { b.onclick = function () { openLesson(items[Number(b.getAttribute('data-i'))]); }; });
+  if ($('pkNew')) $('pkNew').onclick = function () { openBook({ teacher: t, start: r }); };
+}
+
+function openLesson(l) {
+  var u = S.boot.user, st = S.boot.settings;
+  var own = u.teacher && u.teacher === l.teacher;
+  var canStatus = u.canEdit || own;
+  var p = priceOf(l.type);
+  var evalLine = '';
+  if (l.program === 'Reading') {
+    if (/eval|consult/i.test(l.type)) evalLine = 'This ' + esc(l.type.toLowerCase()) + ' restarts the lesson count.';
+    else if (l.num) evalLine = 'Lesson ' + l.num + ' of ' + st.evalEvery + (l.flag === 'due' ? ' — <b style="color:#C62828">time for their eval</b>' : l.flag === 'overdue' ? ' — <b style="color:#C62828">eval overdue</b>' : '');
+  }
+  var typeOpts = S.boot.prices.map(function (x) { return '<option' + (x.type === l.type ? ' selected' : '') + '>' + esc(x.type) + '</option>'; }).join('');
+  openModal(
+    '<h2>' + esc(l.student) + '</h2>' +
+    '<div class="sub">' + shortDate(S.date) + ' · ' + fmtAP(l.start) + '–' + fmtAP(l.start + l.minutes) + ' · ' + esc(l.teacher) + '<br>' +
+      esc(l.type) + (p ? ' · $' + p.price : '') + (evalLine ? '<br>' + evalLine : '') + '</div>' +
+    (canStatus ? '<label>Mark as</label>' + chips('lsStatus', ['Scheduled','Attended','Missed','Forgot','Cancelled'].map(function (s) { return { v:s, label:s }; }), l.status) : '<div class="sub">Status: ' + esc(l.status) + '</div>') +
+    (canStatus ? '<label>Notes</label><textarea id="lsNotes" rows="2">' + esc(l.notes) + '</textarea>' : (l.notes ? '<div class="sub">' + esc(l.notes) + '</div>' : '')) +
+    (u.canEdit ?
+      '<hr class="s"><b>Move or change</b>' +
+      '<div class="row2"><div><label>Date</label><input type="date" id="lsDate" value="' + S.date + '"></div>' +
+      '<div><label>Start</label><select id="lsStart">' + timeOptions(l.start, st.firstRow, st.lastRow + 15, 15) + '</select></div></div>' +
+      '<div class="row2"><div><label>Teacher</label><select id="lsTeacher">' + teacherOptions(l.teacher) + '</select></div>' +
+      '<div><label>Lesson</label><select id="lsType">' + typeOpts + '</select></div></div>' +
+      (l.series ? '<label>Apply to</label>' + chips('lsScope', [{v:'one',label:'Just this lesson'},{v:'future',label:'This and all later ones'}], 'one') : '')
+      : '') +
+    '<div class="err" id="lsErr"></div>' +
+    '<div class="actions">' +
+      (u.canEdit ? '<button class="danger" id="lsDel">Delete</button>' : '') +
+      '<button onclick="closeModal()">Close</button>' +
+      (canStatus ? '<button class="primary" id="lsSave">Save</button>' : '') +
+    '</div>'
+  );
+  if (canStatus) onChips('lsStatus', function () {});
+  if ($('lsScope')) onChips('lsScope', function () {});
+  if ($('lsSave')) $('lsSave').onclick = function () {
+    var ch = {};
+    var stt = chipVal('lsStatus'); if (stt !== l.status) ch.status = stt;
+    if ($('lsNotes').value !== l.notes) ch.notes = $('lsNotes').value;
+    if (u.canEdit) {
+      if ($('lsDate').value && $('lsDate').value !== S.date) ch.date = $('lsDate').value;
+      if (Number($('lsStart').value) !== l.start) ch.start = fmtAP(Number($('lsStart').value));
+      if ($('lsTeacher').value !== l.teacher) ch.teacher = $('lsTeacher').value;
+      if ($('lsType').value !== l.type) ch.type = $('lsType').value;
+    }
+    if (!Object.keys(ch).length) { closeModal(); return; }
+    $('lsSave').disabled = true;
+    call('updateLesson', { id: l.id, changes: ch, scope: $('lsScope') ? chipVal('lsScope') : 'one' }).then(function (r) {
+      if (r.problems && r.problems.length) { $('lsSave').disabled = false; $('lsErr').textContent = 'Not moved: ' + r.problems.join(' / '); showDay(true); return; }
+      closeModal(); toast('Saved'); showDay(true);
+    }).catch(function (e) { $('lsSave').disabled = false; $('lsErr').textContent = e.message; });
+  };
+  if ($('lsDel')) $('lsDel').onclick = function () {
+    var scope = $('lsScope') ? chipVal('lsScope') : 'one';
+    $('lsErr').innerHTML = 'Delete ' + (scope === 'future' ? 'this and all later lessons in this series' : 'this lesson') + '? <button class="danger" id="lsDel2">Yes, delete</button>';
+    $('lsDel2').onclick = function () {
+      call('deleteLesson', { id: l.id, scope: scope }).then(function (r) { closeModal(); toast('Deleted ' + r.deleted); showDay(true); })
+        .catch(function (e) { $('lsErr').textContent = e.message; });
+    };
+  };
+}
+
+function openBlock(b, r, t) {
+  openModal('<h2>' + esc(b.label) + '</h2><div class="sub">' + esc(b.teacher === 'ALL' ? 'Everyone' : b.teacher) + ' · ' + fmtAP(b.start) + '–' + fmtAP(b.end) +
+    (b.weekly ? '<br>This repeats every week. Change it on the Blocks tab of the Sheet.' : '') + (b.notes ? '<br>' + esc(b.notes) : '') + '</div>' +
+    '<div class="err" id="boErr"></div><div class="actions">' +
+    (b.weekly ? '' : '<button class="danger" id="boDel">Remove</button>') +
+    '<button id="boBook">Book a lesson here anyway</button><button onclick="closeModal()">Close</button></div>');
+  if ($('boDel')) $('boDel').onclick = function () {
+    call('deleteBlock', { id: b.id }).then(function () { closeModal(); showDay(true); }).catch(function (e) { $('boErr').textContent = e.message; });
+  };
+  $('boBook').onclick = function () { openBook({ teacher: t, start: r }); };
+}
+
+/* =========================================================
+   REPEAT A WHOLE WEEK FORWARD
+   ========================================================= */
+$('repeatBtn').onclick = function () {
+  var ws = weekStart(S.date);
+  var until = endOfMonth(addDays(endOfMonth(S.date), 1));
+  openModal('<h2>Repeat this week</h2><div class="sub">Copies every regular lesson from the week of ' + shortDate(ws) +
+    ' to the same day, time and teacher each week. Evals and consultations aren\'t copied. Anything that would double-book is skipped.</div>' +
+    '<label>Repeat through</label><input type="date" id="rwUntil" value="' + until + '">' +
+    '<div class="preview" id="rwPrev">Tap Preview to see what will be added.</div><div class="err" id="rwErr"></div>' +
+    '<div class="actions"><button onclick="closeModal()">Close</button><button id="rwPv">Preview</button><button class="primary" id="rwGo" disabled>Add lessons</button></div>');
+  $('rwPv').onclick = function () {
+    $('rwPrev').textContent = 'Working…';
+    call('copyWeekPreview', { weekStart: ws, until: $('rwUntil').value }).then(function (r) {
+      var ok = r.items.filter(function (i) { return !i.conflicts.length; });
+      var bad = r.items.filter(function (i) { return i.conflicts.length; });
+      $('rwPrev').innerHTML = '<b>' + ok.length + ' lessons ready to add</b>' + (bad.length ? ', ' + bad.length + ' skipped:' : '') +
+        bad.map(function (i) { return '<div class="bad">✗ ' + shortDate(i.date) + ' ' + esc(i.student) + ' — ' + esc(i.conflicts.join('; ')) + '</div>'; }).join('');
+      $('rwGo').disabled = !ok.length; $('rwGo').textContent = 'Add ' + ok.length + ' lessons';
+    }).catch(function (e) { $('rwErr').textContent = e.message; });
+  };
+  $('rwGo').onclick = function () {
+    $('rwGo').disabled = true;
+    call('copyWeekApply', { weekStart: ws, until: $('rwUntil').value }).then(function (r) { closeModal(); toast('Added ' + r.created + ' lessons'); showDay(true); })
+      .catch(function (e) { $('rwGo').disabled = false; $('rwErr').textContent = e.message; });
+  };
+};
+
+/* =========================================================
+   STUDENTS
+   ========================================================= */
+function loadStudents() {
+  busy('Loading…');
+  call('getStudents').then(function (list) { S.studentsCache = list; busy(''); drawStudents(); }).catch(function (e) { busy(''); toast(e.message); });
+}
+function drawStudents() {
+  var q = $('sSearch').value.trim().toLowerCase(), f = S.studentFilter, st = S.boot.settings;
+  var list = (S.studentsCache || []).filter(function (s) {
+    if (q && s.name.toLowerCase().indexOf(q) < 0 && String(s.parent).toLowerCase().indexOf(q) < 0) return false;
+    if (f === 'Reading' || f === 'Violin') return s.program === f;
+    if (f === 'eval') return s.program === 'Reading' && (s.evalDate || (s.sinceEval !== null && s.sinceEval >= st.evalEvery - 3));
+    return true;
+  });
+  $('sList').innerHTML = '<table class="list"><tr><th>Student</th><th>Program</th><th>Teacher</th><th>Lessons since eval</th><th>Eval</th><th>Next lesson</th></tr>' +
+    list.map(function (s) {
+      return '<tr class="row" data-id="' + esc(s.id) + '"><td><b>' + esc(s.name) + '</b>' + (s.active ? '' : ' (inactive)') + '<br><span style="color:#666">' + esc(s.parent) + ' ' + esc(s.phone) + '</span></td>' +
+        '<td>' + esc(s.program) + '</td><td>' + esc(s.defaultTeacher) + '</td>' +
+        '<td>' + (s.program === 'Reading' && s.sinceEval !== null ? s.sinceEval + ' of ' + st.evalEvery : '—') + '</td>' +
+        '<td>' + (s.evalDate ? '<span class="tag due">Due ' + shortDate(s.evalDate) + '</span>' : '') + '</td>' +
+        '<td>' + esc(s.next) + '</td></tr>';
+    }).join('') + '</table>' + (list.length ? '' : '<p class="ui">No students match.</p>');
+}
+$('sSearch').addEventListener('input', drawStudents);
+document.querySelector('#studentsView .seg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+  b.classList.add('on'); S.studentFilter = b.getAttribute('data-f'); drawStudents();
+});
+$('sList').addEventListener('click', function (e) {
+  var tr = e.target.closest('tr.row'); if (!tr) return;
+  openStudent((S.studentsCache || []).filter(function (s) { return s.id === tr.getAttribute('data-id'); })[0]);
+});
+$('addStudentBtn').onclick = function () { openStudent(null); };
+
+function openStudent(s) {
+  var u = S.boot.user, ed = u.canEdit;
+  s = s || { id:'', name:'', program:'Reading', defaultLesson:'30 Min Lesson', defaultTeacher:'', parent:'', phone:'', email:'', before:0, notes:'', active:true };
+  var dis = ed ? '' : ' disabled';
+  var typeOpts = S.boot.prices.map(function (x) { return '<option' + (x.type === s.defaultLesson ? ' selected' : '') + '>' + esc(x.type) + '</option>'; }).join('');
+  openModal('<h2>' + (s.id ? esc(s.name) : 'New student') + '</h2>' +
+    '<label>Student name</label><input id="stName" value="' + esc(s.name) + '"' + dis + '>' +
+    '<div class="row2"><div><label>Program</label><select id="stProg"' + dis + '><option' + (s.program === 'Reading' ? ' selected' : '') + '>Reading</option><option' + (s.program === 'Violin' ? ' selected' : '') + '>Violin</option></select></div>' +
+    '<div><label>Usual lesson</label><select id="stType"' + dis + '>' + typeOpts + '</select></div></div>' +
+    '<div class="row2"><div><label>Usual teacher</label><select id="stTeacher"' + dis + '><option></option>' + teacherOptions(s.defaultTeacher) + '</select></div>' +
+    '<div><label>Lessons before this system</label><input id="stBefore" type="number" min="0" value="' + Number(s.before || 0) + '"' + dis + '></div></div>' +
+    '<div class="row2"><div><label>Parent</label><input id="stParent" value="' + esc(s.parent) + '"' + dis + '></div><div><label>Phone</label><input id="stPhone" value="' + esc(s.phone) + '"' + dis + '></div></div>' +
+    '<label>Email</label><input id="stEmail" value="' + esc(s.email) + '"' + dis + '>' +
+    '<label>Notes</label><textarea id="stNotes" rows="2"' + dis + '>' + esc(s.notes) + '</textarea>' +
+    (s.id ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="stActive" style="width:auto"' + (s.active ? ' checked' : '') + dis + '> Active student</label>' : '') +
+    '<div class="sub" style="margin-top:8px">"Lessons before this system" = how many lessons since their last eval they already had before December. The eval count starts from there.</div>' +
+    (s.id ? '<hr class="s"><b>Lessons</b><div class="preview" id="stLessons">Loading…</div>' : '') +
+    '<div class="err" id="stErr"></div><div class="actions"><button onclick="closeModal()">Close</button>' + (ed ? '<button class="primary" id="stSave">Save</button>' : '') + '</div>');
+  if (s.id) call('studentLessons', { id: s.id }).then(function (ls) {
+    var today = S.boot.today;
+    $('stLessons').innerHTML = ls.length ? ls.map(function (l) {
+      var n = l.program === 'Reading' ? (l.reset ? ' · count restarts' : l.num ? ' · #' + l.num : '') : '';
+      return '<div class="' + (l.date < today ? '' : 'ok') + '">' + shortDate(l.date) + ' ' + fmtAP(l.start) + ' · ' + esc(l.teacher) + ' · ' + esc(l.type) + ' · ' + esc(l.status) + n +
+        (l.flag === 'due' || l.flag === 'overdue' ? ' <span class="tag due">Eval due</span>' : '') + '</div>';
+    }).join('') : 'No lessons yet.';
+  });
+  if ($('stSave')) $('stSave').onclick = function () {
+    var o = { id: s.id, name: $('stName').value, program: $('stProg').value, defaultLesson: $('stType').value, defaultTeacher: $('stTeacher').value,
+      before: $('stBefore').value, parent: $('stParent').value, phone: $('stPhone').value, email: $('stEmail').value, notes: $('stNotes').value,
+      active: $('stActive') ? $('stActive').checked : true };
+    $('stSave').disabled = true;
+    call('saveStudent', o).then(function (r) {
+      if (r.existed) { $('stSave').disabled = false; $('stErr').textContent = 'There is already a student with that name.'; return; }
+      closeModal(); toast('Saved'); refreshBoot(); loadStudents();
+    }).catch(function (e) { $('stSave').disabled = false; $('stErr').textContent = e.message; });
+  };
+}
+
+/* =========================================================
+   PRINTING (looks like the old PDF)
+   ========================================================= */
+/** Makes the text on one printed page as big as it can be without anything spilling over. */
+function fitPage(pg) {
+  var table = pg.querySelector('table'), title = pg.querySelector('.daytitle');
+  var rows = table.querySelectorAll('tr');
+  function rowH() { return (pg.clientHeight - title.offsetHeight) / rows.length; }
+  function fits() {
+    table.style.height = 'auto';
+    var h = rowH();
+    for (var r = 0; r < rows.length; r++) { rows[r].style.height = ''; if (rows[r].offsetHeight > h) return false; }
+    if (table.scrollWidth > pg.clientWidth + 1) return false;
+    var cells = table.querySelectorAll('td, th');
+    for (var i = 0; i < cells.length; i++) if (cells[i].scrollWidth > cells[i].clientWidth + 1) return false;
+    return true;
+  }
+  var size = 30;
+  pg.style.fontSize = size + 'pt';
+  while (size > 8 && !fits()) { size -= 0.5; pg.style.fontSize = size + 'pt'; }
+  var h = Math.floor(rowH() * 10) / 10;
+  for (var r = 0; r < rows.length; r++) rows[r].style.height = h + 'px';
+}
+function printDates(dates) {
+  busy('Getting ready to print…');
+  call('getDays', { dates: dates }).then(function (d) {
+    Object.keys(d).forEach(function (k) { S.days[k] = d[k]; });
+    var teachers = S.boot.teachers.map(function (x) { return x.name; });
+    $('printArea').innerHTML = dates.map(function (ds) {
+      return '<div class="pg"><div class="daytitle">' + longDate(ds) + '</div>' + gridHtml(ds, teachers, false) + '</div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#printArea .pg'), fitPage);
+    busy(''); setTimeout(function () { window.print(); }, 200);
+  }).catch(function (e) { busy(''); toast(e.message); });
+}
+$('printDayBtn').onclick = function () { printDates([S.date]); };
+$('printWeekBtn').onclick = function () {
+  var ws = weekStart(S.date), list = [];
+  for (var i = 0; i < 7; i++) { var d = addDays(ws, i); if (isOpen(d)) list.push(d); }
+  printDates(list);
+};
+
+/* =========================================================
+   GO
+   ========================================================= */
+S.token = load('rcToken');
+if (S.token) start(); else $('login').classList.remove('hidden');
+</script>
+</body>
+</html>
